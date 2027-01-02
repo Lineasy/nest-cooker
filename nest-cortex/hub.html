@@ -34,13 +34,13 @@ touch-controls{display:none!important;pointer-events:none!important}
 <script>
 {
 const { esc, dial, spark, bars, meter, hue, when } = UI, $ = i => document.getElementById(i), R = $('view'), AB = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const demo = /^#demo/.test(location.hash) || !!window.DEMO, link1 = /[#&]q=([\w-]+)\.([\w-]+)(?:\.([\w-]+))?/.exec(location.hash), old1 = /[#&]k=([\w-]+)/.exec(location.hash);
-/* Deux formes d'envoi. q : téléphone reconnu, ouvert avec la clé gardée ici ; la première fois, cette clé arrive elle-même enfermée sous le code. k : ancienne forme, un code à chaque fois. */
-const got = link1 ? { blob: link1[2], kid: link1[1], wrap: link1[3] || '' } : old1 ? { blob: old1[1] } : null, KK = 'nest-cortex-cles-v1';
+const demo = /^#demo/.test(location.hash) || !!window.DEMO, link1 = /[#&]q=([\w-]+)\.([\w-]+)(?:\.([\w-]+))?(?:\.([\w-]+))?/.exec(location.hash), old1 = /[#&]k=([\w-]+)/.exec(location.hash);
+/* q : téléphone reconnu, ouvert avec la clé gardée ici. Les premiers envois apportent cette clé (kid.bloc.k.clé) : une touche sur la Nest suffit pour l'accepter. Anciennes versions de Cortex : clé enfermée sous un code. k : ancienne forme, un code à chaque fois. */
+const got = link1 ? { blob: link1[2], kid: link1[1], wrap: link1[4] ? '' : link1[3] || '', key: link1[3] === 'k' ? link1[4] || '' : '' } : old1 ? { blob: old1[1] } : null, KK = 'nest-cortex-cles-v1';
 let KEYS = {}; if (!demo) try { KEYS = JSON.parse(localStorage.getItem(KK) || '{}') || {}; } catch (e) {}
 /* Un cockpit par personne, chacun gardé dans la mémoire de la Nest avec sa date. Un envoi ne touche que les personnes qu'il contient.
    uid : identifiant du profil dans l'app. slot : colonne des habitudes (a, b), '' si aucune, null tant qu'on n'a pas répondu. */
-const KC = 'nest-cortex-corps-v1'; let M = { list: [], seen: '' }, me = 0, typed = '', msg = '', busy = false, later = false, sure = 0;
+const KC = 'nest-cortex-corps-v1'; let M = { list: [], seen: '' }, me = 0, typed = '', msg = '', busy = false, later = false, sure = 0, pret = null;
 if (!demo) try { const o = JSON.parse(localStorage.getItem(KC) || 'null'); if (o && Array.isArray(o.list)) M = { list: o.list.filter(e => e && e.uid && e.c && e.c.vit && e.c.tr), seen: String(o.seen || '') }; } catch (e) {}
 const keep = () => { if (!demo) try { localStorage.setItem(KC, JSON.stringify(M)); } catch (e) { msg = 'La Nest ne peut pas garder ce cockpit.'; } };
 const waiting = () => got && M.seen !== got.blob.slice(0, 22), asking = () => M.list.find(e => e.slot === null);
@@ -91,9 +91,23 @@ function moi() {
 }
 window.cockpitDe = slot => { const e = M.list.find(q => q.slot === slot), c = e && today(e) && e.c; return c ? { c: c.state.c, word: c.state.word, t: c.cap.t, s: c.cap.s, why: raisons(c) } : null; };
 function raisons(c) { const h = c.vit.find(v => v.k === 'hr'), o = []; if (h && h.v) o.push([h.st || '', 'Cœur la nuit', h.v + ' bpm', h.ref]); if (c.tr.delta !== null) o.push(['violet', 'Charge sur 7 jours', (c.tr.delta > 0 ? '+' : '') + c.tr.delta + ' %', 'par rapport aux semaines d’avant']); if (c.race && c.race.days >= 0) o.push(['violet', c.race.name, 'J-' + c.race.days, c.race.phase]); return o; }
+/* Un nouveau téléphone se présente : rien n'est gardé ni coché avant la réponse. */
+const pareil = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+function bonjour() {
+  const L = pret.list.map(c => c.name), n = L.length > 1 ? L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1] : L[0];
+  R.innerHTML = `<div id="lock" style="grid-template-columns:1fr"><div style="max-width:620px;margin:auto;width:100%"><h1>Bonjour ${esc(n)}</h1><p>Nouveau téléphone. Une touche, une seule fois.</p><button class="go" style="width:100%;min-height:96px;font-size:28px;margin-top:22px" data-x="oui">${L.length > 1 ? 'Oui, c’est nous' : 'Oui, c’est moi'}</button><button style="width:100%;min-height:66px;font-size:20px;margin-top:12px" data-x="autre">Choisir un autre profil</button><button style="width:100%;min-height:66px;font-size:20px;margin-top:12px" data-x="non">Refuser ce téléphone</button></div></div>`;
+}
+/* Sa colonne : même prénom, sinon une place libre, qui prend alors ce prénom. Sinon on demande. */
+function accepte(seul) {
+  const V = pret, ids = V.list.map(c => c.id); pret = null; KEYS[got.kid] = got.key; try { localStorage.setItem(KK, JSON.stringify(KEYS)); } catch (e) {} absorb(V);
+  if (seul) for (const e of M.list.filter(x => ids.includes(x.uid) && x.slot === null)) { const P = names(), same = P.find(x => pareil(x[1], e.c.name)), free = same || P.find(x => { try { return H.contentWindow.libre(x[0]) && !M.list.some(q => q.slot === x[0]); } catch (z) { return false; } }); if (free) place(e, free[0]); }
+  const q = M.list.find(e => ids.includes(e.uid) && e.slot); if (q) qui = q.slot; keep(); draw(); tell(); feed(); if (dans && !asking()) view('moi');
+}
+function place(e, slot) { if (slot) { M.list = M.list.filter(x => x === e || x.slot !== slot); try { H.contentWindow.nomme(slot, e.c.name); } catch (x) {} } e.slot = slot; }
 function lock() {
+  if (pret) return bonjour();
   if (!waiting() || later) { R.innerHTML = `<div id="lock">${dial('gris', '<span class="soft">Cortex</span>')}<div><h1>En attente du téléphone</h1><p>Dans l’app Nest Mansa : « Envoyer sur la Nest ».</p>${prov()}</div></div>`; return; }
-  if (got.kid && !got.wrap) { R.innerHTML = `<div id="lock">${dial('orange', '<span class="soft">Cortex</span>')}<div><h1>${KEYS[got.kid] ? msg ? 'Envoi illisible' : 'Ouverture…' : 'Téléphone inconnu'}</h1><p>${KEYS[got.kid] && !msg ? '' : 'Dans Nest Mansa, touche Moi, puis Foyer et « Relier la Nest ». Le code sera demandé une seule fois.'}</p>${M.list.length ? '<button data-x="later">Plus tard</button>' : ''}</div></div>`; return; }
+  if (got.kid && !got.wrap) { R.innerHTML = `<div id="lock">${dial('orange', '<span class="soft">Cortex</span>')}<div><h1>${KEYS[got.kid] ? msg ? 'Envoi illisible' : 'Ouverture…' : 'Téléphone inconnu'}</h1><p>${KEYS[got.kid] && !msg ? '' : 'Dans Nest Mansa, touche Moi, puis Foyer et « Relier la Nest ».'}</p>${M.list.length ? '<button data-x="later">Plus tard</button>' : ''}</div></div>`; return; }
   R.innerHTML = `<div id="lock"><div><h1>${got.wrap ? 'Première fois' : 'Nouveau cockpit'}</h1><p>Tape le code affiché sur ton téléphone.${got.wrap ? ' La Nest reconnaîtra ensuite ce téléphone.' : ''}</p><div class="typed">${typed.padEnd(8, '·')}</div><p role="status" style="color:var(--rouge);min-height:26px">${esc(msg)}</p>${M.list.length ? '<button data-x="later">Plus tard</button>' : ''}</div><div class="keys">${[...AB].map(c => `<button data-k="${c}">${c}</button>`).join('')}<button class="w" data-k="-">Effacer</button></div></div>`;
 }
 /* Première venue d'un profil : une seule question, puis le lien suit son identifiant, même si un prénom change. */
@@ -101,7 +115,7 @@ function whose(e) {
   const same = n => String(n).trim().toLowerCase() === String(e.c.name).trim().toLowerCase();
   R.innerHTML = `<div id="lock" style="grid-template-columns:1fr"><div style="max-width:620px;margin:auto;width:100%"><h1>À qui est le cockpit « ${esc(e.c.name)} » ?</h1><p>Je le relie à la bonne colonne des habitudes. Je ne le redemanderai plus.</p>${names().map(([id, n]) => { const o = M.list.find(x => x !== e && x.slot === id); return `<button class="${same(n) ? 'go' : ''}" style="width:100%;min-height:74px;font-size:22px;margin-top:12px" data-s="${id}">${esc(n)}${o ? `<small style="display:block;font-size:15px">remplace le cockpit « ${esc(o.c.name)} » déjà là</small>` : ''}</button>`; }).join('')}<button style="width:100%;min-height:62px;margin-top:12px" data-s="">Quelqu’un d’autre, l’afficher seulement ici</button></div></div>`;
 }
-function link(slot) { const e = asking(); if (!e) return; if (slot) M.list = M.list.filter(x => x === e || x.slot !== slot); e.slot = slot; me = M.list.indexOf(e); keep(); draw(); tell(); feed(); }
+function link(slot) { const e = asking(); if (!e) return; place(e, slot); me = M.list.indexOf(e); keep(); draw(); tell(); feed(); }
 async function press(c) {
   if (busy) return; msg = ''; typed = c === '-' ? typed.slice(0, -1) : (typed + c).slice(0, 8);
   if (typed.length < 8) return lock();
@@ -120,12 +134,14 @@ function draw() {
   <section class="band"><h2><span>Training</span><span>7 jours, minutes</span></h2><div class="tr">${bars(t.days)}<div class="mt"><div><span>Endurance<b>${t.min}/${t.minGoal}</b></span>${meter(t.min, t.minGoal)}</div><div><span>Renforcement<b>${t.renfo}/${t.renfoGoal}</b></span>${meter(t.renfo, t.renfoGoal)}</div><div><span style="margin:0">Charge<b>${t.load}${t.delta === null ? '' : ` (${t.delta > 0 ? '+' : ''}${t.delta} %)`}</b></span></div></div></div></section>
   <section class="band"><h2><span>Objectif</span></h2>${r ? `<div class="ob"><span class="num">${r.days >= 0 ? 'J-' + r.days : 'Passé'}</span><p>${esc(r.name)}, ${esc(r.phase.toLowerCase())}<br><small>${esc(r.note)}</small></p>${r.pace ? `<p style="text-align:right"><b class="num" style="font-size:30px">${esc(r.pace)}</b><br><small>min/km visées</small></p>` : ''}</div>` : `<div class="ob" style="grid-template-columns:1fr"><p>Pas de date fixée<br><small>Repères : ${t.minGoal} min d’endurance, ${t.renfoGoal} jours de renforcement par semaine.</small></p></div>`}</section></div></div></div>`;
 }
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.q) { qui = b.dataset.q; moi(); } else if (b.dataset.g) { try { H.contentWindow.faire(qui, 'tick=' + b.dataset.g); } catch (x) {} moi(); setTimeout(moi, 300); } else if (b.dataset.v) view(b.dataset.v); else if (b.dataset.k) press(b.dataset.k); else if (b.dataset.m) { me = +b.dataset.m; sure = 0; draw(); } else if (b.dataset.s !== undefined) link(b.dataset.s); else if (b.dataset.x === 'later' || b.dataset.x === 'code') { later = b.dataset.x === 'later'; draw(); }
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.q) { qui = b.dataset.q; moi(); } else if (b.dataset.g) { try { H.contentWindow.faire(qui, 'tick=' + b.dataset.g); } catch (x) {} moi(); setTimeout(moi, 300); } else if (b.dataset.v) view(b.dataset.v); else if (b.dataset.k) press(b.dataset.k); else if (b.dataset.m) { me = +b.dataset.m; sure = 0; draw(); } else if (b.dataset.s !== undefined) link(b.dataset.s); else if (b.dataset.x === 'oui' || b.dataset.x === 'autre') accepte(b.dataset.x === 'oui'); else if (b.dataset.x === 'non') { pret = null; M.seen = got.blob.slice(0, 22); keep(); draw(); if (dans) { view('moi'); try { parent.ouvreNest(''); } catch (x) {} } }
+  else if (b.dataset.x === 'later' || b.dataset.x === 'code') { later = b.dataset.x === 'later'; draw(); }
   else if (b.dataset.x) { if (sure > Date.now()) { M.list.splice(me, 1); me = sure = 0; keep(); tell(); } else { sure = Date.now() + 5000; setTimeout(draw, 5100); } draw(); } });
 if (demo) { const n = new Date(), s = demoStore(n); M.list = s.profiles.map((p, i) => ({ uid: p.id, slot: ['a', 'b'][i] || '', at: Date.now(), c: Brain.cockpit(p, s.data[p.id], n) })); }
-H.src = 'habitudes.html?' + (demo ? 'demo=1' : 'v=9'); view(dans ? (waiting() ? 'corps' : 'moi') : got || demo ? 'corps' : 'hab');
+H.src = 'habitudes.html?' + (demo ? 'demo=1' : 'v=10'); view(dans ? (waiting() ? 'corps' : 'moi') : got || demo ? 'corps' : 'hab');
 H.addEventListener('load', () => setTimeout(() => { feed(); moi(); }, 50)); setInterval(moi, 2e4);
-draw(); if (got && got.kid && KEYS[got.kid] && waiting()) { busy = true; unlock(got.blob, KEYS[got.kid]).then(absorb).catch(() => { msg = 'x'; got.wrap = ''; }).then(() => { busy = false; draw(); tell(); }); } setInterval(() => { if (!typed && !(waiting() && !later) && !asking()) draw(); }, 3e4);
+draw(); if (got && got.key && KEYS[got.kid] !== got.key && waiting()) { busy = true; unlock(got.blob, got.key).then(V => { if (V && V.v === 1 && Array.isArray(V.list)) { V.list = V.list.filter(c => c && c.id && c.vit && c.tr); if (V.list.length) pret = V; } }).catch(() => {}).then(() => { busy = false; draw(); }); }
+else if (got && got.kid && KEYS[got.kid] && waiting()) { busy = true; unlock(got.blob, KEYS[got.kid]).then(absorb).catch(() => { msg = 'x'; got.wrap = ''; }).then(() => { busy = false; draw(); tell(); }); } setInterval(() => { if (!typed && !(waiting() && !later) && !asking()) draw(); }, 3e4);
 
 /* Garde l'écran allumé et retire la couche tactile de Google. Même méthode que Nest Pulse, reprise de ha-catt-fix (MIT). */
 if (!demo && self === top && /CrKey/.test(navigator.userAgent)) {

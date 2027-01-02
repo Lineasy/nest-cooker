@@ -139,6 +139,9 @@ function nudge(id, c, ph) {
 }
 
 /* Le cockpit de la même personne, reconnu par son prénom. Son feu remplace alors celui des habitudes : un seul feu à l'écran. */
+/* Une place est libre tant que personne n'y a mis son prénom ni rien noté. Le téléphone qui se présente peut la prendre. */
+window.libre = id => state.cfg[id].name === C.DEFAULTS[id].name && !Object.values(state.log[id]).some(x => Object.entries(x || {}).some(([k, v]) => k !== 'due' && v && (typeof v !== 'object' || Object.keys(v).length)));
+window.nomme = (id, n) => { n = String(n || '').trim().slice(0, 16); if (!IDS.includes(id) || !n || state.cfg[id].name !== C.DEFAULTS[id].name) return; state.cfg[id].name = n; memo = {}; save(); redraw(); };
 window.prenoms = () => IDS.map(id => [id, state.cfg[id].name]);
 const corps = id => { try { return parent !== self && parent.cockpitDe ? parent.cockpitDe(id) : null; } catch (e) { return null; } };
 window.redraw = () => { if (!T) draw(); };
@@ -530,7 +533,7 @@ function beat() {
 }
 function diag() {
   if (demo) return;
-  $('diag').textContent = `habitudes v9, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${castState ? ', ' + castState : ''}${lost ? ', ' + lost : ''}`;
+  $('diag').textContent = `habitudes v10, ${Math.floor((Date.now() - started) / 6e4)} min${prev ? ` (avant ${prev.m})` : ''}, mémoire ${memOK ? 'OK' : 'non'}, contacts ${seen.down}, clics ${seen.click}, ${seen.ms} ms${castState ? ', ' + castState : ''}${lost ? ', ' + lost : ''}`;
   const age = state.bk ? Math.max(0, C.daysTo(C.key(now()), C.unkey(state.bk)) - 1) : null;
   $('bk').textContent = age === null ? 'Aucune sauvegarde (Objectifs › Sauvegarder)' : age > 13 ? `Sauvegarde : ${age} j, à refaire` : age ? `Sauvegarde : il y a ${age} j` : 'Sauvegarde : aujourd’hui';
 }

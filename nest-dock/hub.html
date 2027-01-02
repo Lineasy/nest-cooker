@@ -47,7 +47,7 @@ touch-controls{display:none!important;pointer-events:none!important}
    donc un minuteur continue de tourner. L'accueil lit et demande : chaque app reste seule à écrire chez elle. */
 window.nestDock = 7;
 const $ = id => document.getElementById(id), DEMO = !!window.DEMO, F = {};
-const APPS = { cooker: ['../hub.html?v=9', 'Cuisine'], cortex: ['../nest-cortex/hub.html?v=10', 'Moi'] }, WHERE = { cooker: 'cooker', moi: 'cortex', hab: 'cortex', corps: 'cortex' }, TEL = !!window.CookerApp;
+const APPS = { cooker: ['../hub.html?v=9', 'Cuisine'], cortex: ['../nest-cortex/hub.html?v=11', 'Moi'] }, WHERE = { cooker: 'cooker', moi: 'cortex', hab: 'cortex', corps: 'cortex' }, TEL = !!window.CookerApp;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let cur = '', castState = '', peek = 0;
 /* Cockpit chiffré venu du téléphone : transmis tel quel à Nest Cortex, qui demande le code. */
@@ -192,7 +192,7 @@ window.appBack = () => {
 addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.cooker === 'ring') show('cooker'); });
 let last = -1, tl = 0;
 function tick() { if (cur) return; const m = mins(NOW()), n = minuteurs().length; if (n) load('cooker'); /* après un rechargement, Cooker doit tourner pour pouvoir sonner */ if (m !== last || n !== tl) { last = m; tl = n; home(); } }
-const diag = () => { $('diag').textContent = 'v8' + (castState ? ', ' + castState : ''); };
+const diag = () => { $('diag').textContent = 'v9' + (castState ? ', ' + castState : ''); };
 addEventListener('error', e => { castState += ' ' + String(e.message || '').slice(0, 60); diag(); });
 if (/CrKey/.test(navigator.userAgent)) {
   castState = 'cast en attente';
